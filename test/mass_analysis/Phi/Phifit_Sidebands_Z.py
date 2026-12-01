@@ -36,10 +36,10 @@ iPos = 11
 #CMS_lumi.lumi_13TeV = "39.54 fb^{-1}" 
 
 #Parameters of the PDF ---------------------------------------------------------------
-xLowRange  = 75.
+xLowRange  = 77.
 xHighRange = 105.
-xSidLeft = 83.
-xSidRight = 99.
+xSidLeft = 84.
+xSidRight = 98.
 
 mass = ROOT.RooRealVar("bosonMass","bosonMass",xLowRange,xHighRange,"GeV")
 mass.setRange("LowSideband",xLowRange,xSidLeft)
@@ -97,7 +97,7 @@ for jentry in range(nentries_histo):
     if ientry < 0:
         break
     nb = tree.GetEntry(jentry)
-    if nb <= 0:
+    if (nb <= 0 or tree.bosonMass < xLowRange):
         print('nb < 0')
         continue
 
@@ -130,7 +130,7 @@ canvas_chebychev = ROOT.TCanvas()
 canvas_chebychev.cd()
 
 #Chebychev frame
-xframe_chebychev = mass.frame(30)
+xframe_chebychev = mass.frame(28)
 
 data_blinded.plotOn(xframe_chebychev)
 bkgPDF_chebychev.plotOn(xframe_chebychev,ROOT.RooFit.NormRange("LowSideband,HighSideband"),ROOT.RooFit.Range("LowSideband,HighSideband"),ROOT.RooFit.Name("bkgPDF_chebychev"),ROOT.RooFit.LineColor(ROOT.kBlue))
@@ -173,7 +173,7 @@ canvas_chebychev.SaveAs("/eos/user/c/covarell/www/AN-26-106/Phi_sidebands_Z_bdt0
 #canvas_bernstein = ROOT.TCanvas()
 #canvas_bernstein.cd()
 
-#xframe_bernstein = mass.frame(30)
+#xframe_bernstein = mass.frame(28)
 
 #data_blinded.plotOn(xframe_bernstein)
 #bkgPDF_bernstein.plotOn(xframe_bernstein,ROOT.RooFit.NormRange("LowSideband,HighSideband"),ROOT.RooFit.Range("LowSideband,HighSideband"),ROOT.RooFit.Name("bkgPDF_bernstein"), ROOT.RooFit.LineColor(ROOT.kGreen))
@@ -213,7 +213,7 @@ canvas_chebychev.SaveAs("/eos/user/c/covarell/www/AN-26-106/Phi_sidebands_Z_bdt0
 canvas_exponential = ROOT.TCanvas()
 canvas_exponential.cd()
 
-xframe_exponential = mass.frame(30)
+xframe_exponential = mass.frame(28)
 
 data_blinded.plotOn(xframe_exponential)
 bkgPDF_chebyplusexp.plotOn(xframe_exponential,ROOT.RooFit.Range("LowSideband,HighSideband"),ROOT.RooFit.Name("bkgPDF_chebyplusexp"), ROOT.RooFit.LineColor(ROOT.kRed))
@@ -255,7 +255,7 @@ canvas_chebychev_Nplus1 = ROOT.TCanvas()
 canvas_chebychev_Nplus1.cd()
 
 #chebychev_Nplus1 frame
-xframe_chebychev_Nplus1 = mass.frame(30)
+xframe_chebychev_Nplus1 = mass.frame(28)
 
 data_blinded.plotOn(xframe_chebychev_Nplus1)
 bkgPDF_chebychev_Nplus1.plotOn(xframe_chebychev_Nplus1,ROOT.RooFit.NormRange("LowSideband,HighSideband"),ROOT.RooFit.Range("LowSideband,HighSideband"),ROOT.RooFit.Name("bkgPDF_chebychev_Nplus1"),ROOT.RooFit.LineColor(ROOT.kGreen))
