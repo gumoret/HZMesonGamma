@@ -65,8 +65,8 @@ bkgPDF_chebychev_Nplus1 = ROOT.RooChebychev("chebychev_Nplus1_GFcat_bdt1_bkg","b
 bkgPDF_chebychev_Nminus1 = ROOT.RooChebychev("chebychev_Nminus1_GFcat_bdt1_bkg","bkgPDF",mass,ROOT.RooArgList(a2_bkg, b2_bkg))
 
 #Initialize an exponential pdf
-e1_bkg = ROOT.RooRealVar("e1_bkg_exponential_"+CHANNEL+"_GFcat_bdt1","e1_bkg",-0.031,-1.,0.)
-f_bkg = ROOT.RooRealVar("f_bkg_exponential_"+CHANNEL+"_GFcat_bdt1","f_bkg",0.05,0.,0.4)
+e1_bkg = ROOT.RooRealVar("e1_bkg_exponential_"+CHANNEL+"_GFcat_bdt1","e1_bkg",-0.0031,-1.,-0.00001)
+f_bkg = ROOT.RooRealVar("f_bkg_exponential_"+CHANNEL+"_GFcat_bdt1","f_bkg",0.05,0.,0.9)
 bkgPDF_exponential = ROOT.RooExponential("exponential_GFcat_bdt1_bkg","bkgPDF",mass,e1_bkg)
 
 bkgPDF_chebyplusexp = ROOT.RooAddPdf("chebyplusexp_GFcat_bdt1_bkg","bkgPDF",ROOT.RooArgSet(bkgPDF_exponential,bkgPDF_chebychev_Nminus1),ROOT.RooArgList(f_bkg))
@@ -119,6 +119,21 @@ fitResult_exponential = bkgPDF_chebyplusexp.fitTo(data_blinded,ROOT.RooFit.Save(
 fitResult_chebychev_Nplus1  = bkgPDF_chebychev_Nplus1.fitTo(data_blinded,ROOT.RooFit.Save(),ROOT.RooFit.Range("LowSideband,HighSideband"))
 
 #ROOT.RooFit.Range("LowSideband,HighSideband")
+with open("fit_params_Phi_bdt1.txt", "w") as f:
+    f.write ("************ FIT RESULTS CHEBYCHEV 3rd DEG \n")
+    pars = fitResult_chebychev.floatParsFinal()
+    for p in pars:
+        f.write(f"{p.GetName()}: {p.getVal():.6g} +/- {p.getError():.6g}\n")
+    f.write ("************ FIT RESULTS CHEBYCHEV 2nd DEG + EXPONENT \n")
+    pars = fitResult_exponential.floatParsFinal()
+    for p in pars:
+        f.write(f"{p.GetName()}: {p.getVal():.6g} +/- {p.getError():.6g}\n")
+    f.write ("************ FIT RESULTS CHEBYCHEV 4th DEG \n")
+    pars = fitResult_chebychev_Nplus1.floatParsFinal()
+    for p in pars:
+        f.write(f"{p.GetName()}: {p.getVal():.6g} +/- {p.getError():.6g}\n")
+
+
 #Do the F-test ------------------------------------------------------------------------------------------------------------------------------
 print('################## F-TEST')
 print('minNll = ', fitResult_chebychev.minNll())
@@ -137,9 +152,9 @@ bkgPDF_chebychev.plotOn(xframe_chebychev,ROOT.RooFit.NormRange("LowSideband,High
 xframe_chebychev.SetTitle("#sqrt{s} = 13 TeV       lumi = 108.95/fb")
 xframe_chebychev.GetXaxis().SetTitle("m_{M,#gamma} [GeV]")
 xframe_chebychev.SetMaximum(1.3*xframe_chebychev.GetMaximum())
-bkgPDF_chebychev.paramOn(xframe_chebychev,ROOT.RooFit.Layout(0.45,0.94,0.91),ROOT.RooFit.Format("NEU",ROOT.RooFit.AutoPrecision(1))) #,ROOT.RooFit.Layout(0.65,0.90,0.90)
-xframe_chebychev.getAttText().SetTextSize(0.02)
-xframe_chebychev.Draw() #remember to draw the frame before the legend initialization to fill the latter correctly
+#bkgPDF_chebychev.paramOn(xframe_chebychev,ROOT.RooFit.Layout(0.45,0.94,0.91),ROOT.RooFit.Format("NEU",ROOT.RooFit.AutoPrecision(1))) #,ROOT.RooFit.Layout(0.65,0.90,0.90)
+#xframe_chebychev.getAttText().SetTextSize(0.02)
+#xframe_chebychev.Draw() #remember to draw the frame before the legend initialization to fill the latter correctly
 
 #Calculate Chi square and parameters 
 nParam_cheby = fitResult_chebychev.floatParsFinal().getSize()
@@ -159,14 +174,15 @@ leg1.SetLineColor(1)
 leg1.SetLineStyle(1)
 leg1.SetLineWidth(1)
 leg1.SetFillStyle(1001)
+leg1.SetTextColor(ROOT.kBlue)
 leg1.AddEntry(cut_chi2_cheby,"#chi^{2}/ndof = " + cut_chi2_cheby + " / " + str(my_ndof),"brNDC")
 
-leg1.Draw()
+#leg1.Draw()
 
 #CMS_lumi.CMS_lumi(canvas_chebychev, iPeriod, iPos) #Print integrated lumi and energy information
 
-canvas_chebychev.SaveAs("/eos/user/c/covarell/www/AN-26-106/Phi_sidebands_GFcat_bdt1_chebychev.pdf")
-canvas_chebychev.SaveAs("/eos/user/c/covarell/www/AN-26-106/Phi_sidebands_GFcat_bdt1_chebychev.png")
+#canvas_chebychev.SaveAs("/eos/user/c/covarell/www/AN-26-106/Phi_sidebands_GFcat_bdt1_chebychev.pdf")
+#canvas_chebychev.SaveAs("/eos/user/c/covarell/www/AN-26-106/Phi_sidebands_GFcat_bdt1_chebychev.png")
 
 
 #Bernstein frame
@@ -210,19 +226,20 @@ canvas_chebychev.SaveAs("/eos/user/c/covarell/www/AN-26-106/Phi_sidebands_GFcat_
 #canvas_bernstein.SaveAs("/eos/user/c/covarell/www/AN-26-106/Phi_sidebands_GFcat_bdt1_bernstein.png")
 
 #Exponential frame
-canvas_exponential = ROOT.TCanvas()
-canvas_exponential.cd()
+#canvas_exponential = ROOT.TCanvas()
+#canvas_exponential.cd()
 
 xframe_exponential = mass.frame(30)
 
 data_blinded.plotOn(xframe_exponential)
+bkgPDF_chebyplusexp.plotOn(xframe_chebychev,ROOT.RooFit.Range("LowSideband,HighSideband"),ROOT.RooFit.Name("bkgPDF_chebyplusexp"), ROOT.RooFit.LineColor(ROOT.kRed),ROOT.RooFit.LineStyle(ROOT.kDashed))
 bkgPDF_chebyplusexp.plotOn(xframe_exponential,ROOT.RooFit.Range("LowSideband,HighSideband"),ROOT.RooFit.Name("bkgPDF_chebyplusexp"), ROOT.RooFit.LineColor(ROOT.kRed))
 xframe_exponential.SetTitle("#sqrt{s} = 13 TeV       lumi = 108.95/fb")
 xframe_exponential.GetXaxis().SetTitle("m_{ditrk,#gamma} [GeV]")
 xframe_exponential.SetMaximum(1.3*xframe_exponential.GetMaximum())
 bkgPDF_chebyplusexp.paramOn(xframe_exponential,ROOT.RooFit.Layout(0.45,0.94,0.91),ROOT.RooFit.Format("NEU",ROOT.RooFit.AutoPrecision(1))) #,ROOT.RooFit.Layout(0.65,0.90,0.90)
 xframe_exponential.getAttText().SetTextSize(0.02)
-xframe_exponential.Draw() #remember to draw the frame before the legend initialization to fill the latter correctly
+#xframe_exponential.Draw() #remember to draw the frame before the legend initialization to fill the latter correctly
 
 nParam_exp = fitResult_exponential.floatParsFinal().getSize()
 chi2_exp = xframe_exponential.chiSquare()#Returns chi2. Remember to remove the option XErrorSize(0) from data.PlotOn
@@ -231,40 +248,42 @@ cut_chi2_exp = "{:.2f}".format(chi2_exp*my_ndof) #Crop the chi2 to 2 decimal dig
 print('Chi square exp = ',chi2_exp)
 print('n param exp = ',nParam_exp)
 
-leg2 = ROOT.TLegend(0.5,0.52,0.72,0.90) #right positioning
+leg2 = ROOT.TLegend(0.5,0.62,0.72,0.90) #right positioning
 leg2.SetHeader(" ")
 leg2.SetNColumns(1)
 leg2.SetFillColorAlpha(0,0.)
 leg2.SetBorderSize(0)
-leg2.SetLineColor(1)
+leg2.SetLineColor(2)
 leg2.SetLineStyle(1)
 leg2.SetLineWidth(1)
 leg2.SetFillStyle(1001)
+leg2.SetTextColor(ROOT.kRed);
 leg2.AddEntry(cut_chi2_exp,"#chi^{2}/ndof = " + cut_chi2_exp + " / " + str(my_ndof),"brNDC")
 
-leg2.Draw()
+#leg2.Draw()
 
 #CMS_lumi.CMS_lumi(canvas_exponential, iPeriod, iPos) #Print integrated lumi and energy information
 
-canvas_exponential.SaveAs("/eos/user/c/covarell/www/AN-26-106/Phi_sidebands_GFcat_bdt1_chebyplusexp.pdf")
-canvas_exponential.SaveAs("/eos/user/c/covarell/www/AN-26-106/Phi_sidebands_GFcat_bdt1_chebyplusexp.png")
+#canvas_exponential.SaveAs("/eos/user/c/covarell/www/AN-26-106/Phi_sidebands_GFcat_bdt1_chebyplusexp.pdf")
+#canvas_exponential.SaveAs("/eos/user/c/covarell/www/AN-26-106/Phi_sidebands_GFcat_bdt1_chebyplusexp.png")
 
 
 #Plot ------------------------------------------------------------------------------------------------------------------------
-canvas_chebychev_Nplus1 = ROOT.TCanvas()
-canvas_chebychev_Nplus1.cd()
+#canvas_chebychev_Nplus1 = ROOT.TCanvas()
+#canvas_chebychev_Nplus1.cd()
 
 #chebychev_Nplus1 frame
 xframe_chebychev_Nplus1 = mass.frame(30)
 
 data_blinded.plotOn(xframe_chebychev_Nplus1)
+bkgPDF_chebychev_Nplus1.plotOn(xframe_chebychev,ROOT.RooFit.NormRange("LowSideband,HighSideband"),ROOT.RooFit.Range("LowSideband,HighSideband"),ROOT.RooFit.Name("bkgPDF_chebychev_Nplus1"),ROOT.RooFit.LineColor(ROOT.kGreen),ROOT.RooFit.LineStyle(ROOT.kDotted))
 bkgPDF_chebychev_Nplus1.plotOn(xframe_chebychev_Nplus1,ROOT.RooFit.NormRange("LowSideband,HighSideband"),ROOT.RooFit.Range("LowSideband,HighSideband"),ROOT.RooFit.Name("bkgPDF_chebychev_Nplus1"),ROOT.RooFit.LineColor(ROOT.kGreen))
 xframe_chebychev_Nplus1.SetTitle("#sqrt{s} = 13 TeV       lumi = 108.95/fb")
 xframe_chebychev_Nplus1.GetXaxis().SetTitle("m_{ditrk,#gamma} [GeV]")
 xframe_chebychev_Nplus1.SetMaximum(1.3*xframe_chebychev_Nplus1.GetMaximum())
 bkgPDF_chebychev_Nplus1.paramOn(xframe_chebychev_Nplus1,ROOT.RooFit.Layout(0.45,0.94,0.91),ROOT.RooFit.Format("NEU",ROOT.RooFit.AutoPrecision(1))) #,ROOT.RooFit.Layout(0.65,0.90,0.90)
 xframe_chebychev_Nplus1.getAttText().SetTextSize(0.02)
-xframe_chebychev_Nplus1.Draw() #remember to draw the frame before the legend initialization to fill the latter correctly
+xframe_chebychev.Draw() #remember to draw the frame before the legend initialization to fill the latter correctly
 
 #Calculate Chi square and parameters 
 nParam_cheby = fitResult_chebychev_Nplus1.floatParsFinal().getSize()
@@ -275,23 +294,26 @@ print('Chi square cheby = ',chi2_cheby)
 print('n param cheby = ',nParam_cheby)
 print('')
 
-leg1 = ROOT.TLegend(0.5,0.52,0.72,0.80) #right positioning
-leg1.SetHeader(" ")
-leg1.SetNColumns(1)
-leg1.SetFillColorAlpha(0,0.)
-leg1.SetBorderSize(0)
-leg1.SetLineColor(1)
-leg1.SetLineStyle(1)
-leg1.SetLineWidth(1)
-leg1.SetFillStyle(1001)
-leg1.AddEntry(cut_chi2_cheby,"#chi^{2}/ndof = " + cut_chi2_cheby + " / " + str(my_ndof),"brNDC")
+leg3 = ROOT.TLegend(0.5,0.72,0.72,0.90) #right positioning
+leg3.SetHeader(" ")
+leg3.SetNColumns(1)
+leg3.SetFillColorAlpha(0,0.)
+leg3.SetBorderSize(0)
+leg3.SetLineColor(1)
+leg3.SetLineStyle(1)
+leg3.SetLineWidth(1)
+leg3.SetFillStyle(1001)
+leg3.SetTextColor(ROOT.kGreen)
+leg3.AddEntry(cut_chi2_cheby,"#chi^{2}/ndof = " + cut_chi2_cheby + " / " + str(my_ndof),"brNDC")
 
 leg1.Draw()
+leg2.Draw()
+leg3.Draw()
 
 #CMS_lumi.CMS_lumi(canvas_chebychev_Nplus1, iPeriod, iPos) #Print integrated lumi and energy information
 
-canvas_chebychev_Nplus1.SaveAs("/eos/user/c/covarell/www/AN-26-106/Phi_sidebands_GFcat_bdt1_chebychev_Nplus1.pdf")
-canvas_chebychev_Nplus1.SaveAs("/eos/user/c/covarell/www/AN-26-106/Phi_sidebands_GFcat_bdt1_chebychev_Nplus1.png")
+canvas_chebychev.SaveAs("/eos/user/c/covarell/www/AN-26-106/Phi_sidebands_GFcat_bdt1_all.pdf")
+canvas_chebychev.SaveAs("/eos/user/c/covarell/www/AN-26-106/Phi_sidebands_GFcat_bdt1_all.png")
 
 
 # Multipdf ------------------------------------------------------------------------------------------------------------------------------
