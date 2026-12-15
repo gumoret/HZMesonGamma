@@ -102,24 +102,22 @@ print("Category = ", args.isBDT_option)
 print("-----------------------------------------------")
 
 ################################################################################################################
-if isDAnalysis:
-    myWF = Simplified_Workflow_Handler("Signal","Data",isBDT,isD0=True)
-else: myWF = Simplified_Workflow_Handler("Signal","Data",isBDT,isD0=False)
+myWF = Simplified_Workflow_Handler("Signal","Data",isBDT,isD0=isDAnalysis,isH=isHAnalysis)
 
 
 
 #Normalization for MC dataset ################################################################################
 
 #Combine luminosity
-luminosity = 108.95 #total lumi delivered during 2024
+luminosity = 108.95 #total lumi delivered during 2024 in inverse femtobarns
 if isPhiAnalysis:
-    if isZAnalysis: normalization_weight = (1./h_Events.GetBinContent(1)) * (1928000./0.0336) * 0.49        
+    if isZAnalysis: normalization_weight = (1./h_Events.GetBinContent(1)) * (2027000./0.033662) * 0.49        
     if isHAnalysis: normalization_weight = (1./h_Events.GetBinContent(1)) * (54700) * 0.49
 if isRhoAnalysis:
-    if isZAnalysis: normalization_weight = (1./h_Events.GetBinContent(1)) * (1928000./0.0336)
+    if isZAnalysis: normalization_weight = (1./h_Events.GetBinContent(1)) * (2027000./0.033662)
     if isHAnalysis: normalization_weight = (1./h_Events.GetBinContent(1)) * (54700)
-if isKAnalysis: normalization_weight = (1./h_Events.GetBinContent(1)) * (54700) * 0.667 #*2
-if isDAnalysis: normalization_weight = (1./h_Events.GetBinContent(1)) * (54700) * 0.04  #*2
+if isKAnalysis: normalization_weight = (1./h_Events.GetBinContent(1)) * (54700) * 0.667 *2
+if isDAnalysis: normalization_weight = (1./h_Events.GetBinContent(1)) * (54700) * 0.04  *2
  
 
 #HISTOS ###########################################################################################################
@@ -127,12 +125,19 @@ histo_map = dict()
 list_histos = ["h_bosonMass", "h_mesonMass", "h_firstTrkPt", "h_secondTrkPt", "h_firstTrkEta", "h_secondTrkEta", 
                "h_firstTrkPhi", "h_secondTrkPhi", "h_mesonPt", "h_mesonEta", "h_trksDeltaR","h_mesonIsoCh", "h_mesonIsoNeu",
                "h_photonEnergy", "h_photonEta","h_nMuons","h_nElectrons","h_mesonGammaDeltaPhi", "h_cosTheta", 
-               "h_lxy", "h_slxy", "h_sipPV", "h_sipBS", 
+               "h_lxy", "h_slxy", "h_sipPV", "h_sipBS",  
                "h_efficiency"]
+if isDAnalysis:
+    list_histos.extend([
+        "h_cosAlphaXY",
+        "h_cosAlphaXY_pos",
+        "h_cosAlphaXY_neg"
+    ])
+
 
 
 if isZAnalysis and not runningOnData: histo_map[list_histos[0]]   = ROOT.TH1F(list_histos[0],"M_{Z}", 11, 85., 96.)
-if isZAnalysis and runningOnData: histo_map[list_histos[0]]   = ROOT.TH1F(list_histos[0],"M_{Z}", 35, 70., 105.)
+if isZAnalysis and runningOnData: histo_map[list_histos[0]]   = ROOT.TH1F(list_histos[0],"M_{Z}", 30, 75., 105.)
 if isHAnalysis and not runningOnData:
     histo_map[list_histos[0]] = ROOT.TH1F(list_histos[0],"M_{H}", 120, 110, 140)
     #else: histo_map[list_histos[0]] = ROOT.TH1F(list_histos[0],"M_{H}", 150, 120, 130)
@@ -165,6 +170,11 @@ histo_map[list_histos[19]] = ROOT.TH1F(list_histos[19],"l_{xy}", 100, 0., 1.5)
 histo_map[list_histos[20]] = ROOT.TH1F(list_histos[20],"sl_{xy}", 100, 0., 10.)
 histo_map[list_histos[21]] = ROOT.TH1F(list_histos[21],"sipPV", 100, 0., 5.)
 histo_map[list_histos[22]] = ROOT.TH1F(list_histos[22],"sipBS", 100, 0., 70.)
+
+if isDAnalysis:
+    histo_map["h_cosAlphaXY"] = ROOT.TH1F("h_cosAlphaXY", "Pointing angle cosine",100,-1.,1.000001)
+    histo_map["h_cosAlphaXY_pos"] = ROOT.TH1F("h_cosAlphaXY_pos", "Positive pointing angle cosine",100, 0.99, 1.000001)
+    histo_map["h_cosAlphaXY_neg"] = ROOT.TH1F("h_cosAlphaXY_neg", "Negative pointing angle cosine",100, -1., -0.99)
 #histo_map[list_histos[16]] = ROOT.TH1F(list_histos[16],"Meson mass reco - Meson mass gen", 100, -0.02, 0.02)
 
 
@@ -202,7 +212,7 @@ _sipPV        = np.zeros(1, dtype=float)
 _sipBS        = np.zeros(1, dtype=float)
 _mesonGammaDeltaPhi = np.zeros(1, dtype=float)
 _cosTheta     = np.zeros(1, dtype=float)
-#_cosTheta_trk2 = np.zeros(1, dtype=float)
+_cosAlphaXY   = np.zeros(1, dtype=float)
 
 #output tree
 tree_output = ROOT.TTree('tree_output','tree_output')
@@ -230,6 +240,7 @@ tree_output.Branch('sipPV',_sipPV,'_sipPV/D')
 tree_output.Branch('sipBS',_sipBS,'_sipBS/D')
 tree_output.Branch('mesonGammaDeltaPhi',_mesonGammaDeltaPhi,'_mesonGammaDeltaPhi/D')
 tree_output.Branch('cosTheta',_cosTheta,'_cosTheta/D')
+tree_output.Branch('cosAlphaXY',_cosAlphaXY,'_cosAlphaXY/D')
 #tree_output.Branch('cosTheta_trk2',_cosTheta_trk2,'_cosTheta_trk2/D')
 
 
@@ -290,7 +301,8 @@ for jentry in range(nentries):
     sipBS        = mytree.d0_sipBS
     #deltaMesonMass = mytree.delta_meson_mass
     mesonGammaDeltaPhi = (mytree.bestMeson_phi - mytree.bestPhoton_phi)
-
+    cosAlphaXY   = mytree.d0_cosAlphaXY if isDAnalysis else 0.    
+    
     #Define Control and Signal regions: ------------------------------------------
     if not isSignalPlusControlRegion:
         if isPhiAnalysis: 
@@ -351,7 +363,7 @@ for jentry in range(nentries):
     if isHAnalysis:
         if (bosonMass < 110. or bosonMass > 140.): continue
     if isZAnalysis:
-        if (bosonMass < 70. or bosonMass > 105.): continue
+        if (bosonMass < 75. or bosonMass > 105.): continue
     nEventsInBosonMassRange+=1
 
 
@@ -378,15 +390,23 @@ for jentry in range(nentries):
     #ISO CH CUT
     if isHAnalysis:
         if mesonIsoCh < 0.981: continue
-    
+
+    #Lxy CUT
+    if isHAnalysis and not isBDT and isDAnalysis:
+        if lxy < 0.15: continue
+
     #TIGHT SELECTION from BDT output -------------------------------------------------  
     if isBDT:
-        if isZAnalysis:
-            BDT_out = myWF.get_BDT_output(mesonIsoCh,mesonPt,mesonEta,mesonGammaDeltaPhi)#mesonIsoCh,cosTheta,mesonIsoNeu,bosonMass,photonEt,mesonGammaDeltaPhi
-        if isHAnalysis:
-            if isDAnalysis: BDT_out = myWF.get_BDT_output(mesonPt,bosonMass,mesonEta,photonEt,lxy)#mesonIsoCh,cosTheta,mesonIsoNeu,bosonMass,photonEt,mesonGammaDeltaPhi
-            else: BDT_out = myWF.get_BDT_output(cosTheta,mesonPt,bosonMass,mesonEta,photonEt)#mesonIsoCh,cosTheta,mesonIsoNeu,bosonMass,photonEt,mesonGammaDeltaPhi
-
+        BDT_out = myWF.get_BDT_output(
+            cosTheta=cosTheta,
+            mesonPt=mesonPt,
+            bosonMass=bosonMass,
+            mesonEta=mesonEta,
+            photonEt=photonEt,
+            lxy=lxy,
+            mesonIsoCh=mesonIsoCh,
+            mesonGammaDeltaPhi=mesonGammaDeltaPhi
+        )
         #histo_map["h_BDT_out"].Fill(BDT_out)
 
         #if debug: print("BDT value before selection = ", BDT_out)
@@ -412,7 +432,7 @@ for jentry in range(nentries):
             if (CRFlag == 'SR' and bosonMass > 110. and bosonMass < 120.) : nEventsLeftSB  += 1 #50
             if (CRFlag == 'SR' and bosonMass > 130. and bosonMass < 140.) : nEventsRightSB += 1 #200
         if isZAnalysis:
-            if (CRFlag == 'SR' and bosonMass > 70. and bosonMass < 85.) : nEventsLeftSB  += 1 # 50 80
+            if (CRFlag == 'SR' and bosonMass > 75. and bosonMass < 85.) : nEventsLeftSB  += 1 # 50 80
             if (CRFlag == 'SR' and bosonMass > 96. and bosonMass < 105.) : nEventsRightSB += 1 #101 200
 
     #FILL HISTOS #####################################################################################################
@@ -464,6 +484,12 @@ for jentry in range(nentries):
     histo_map["h_sipBS"].Fill(sipBS, eventWeight)
     histo_map["h_mesonGammaDeltaPhi"].Fill(mesonGammaDeltaPhi, eventWeight)
     histo_map["h_cosTheta"].Fill(cosTheta, eventWeight)
+    if isDAnalysis and -1. <= cosAlphaXY <= 1.:
+        histo_map["h_cosAlphaXY"].Fill(cosAlphaXY, eventWeight)
+        if cosAlphaXY >= 0.99:
+            histo_map["h_cosAlphaXY_pos"].Fill(cosAlphaXY, eventWeight)
+        if cosAlphaXY < -0.99:
+            histo_map["h_cosAlphaXY_neg"].Fill(cosAlphaXY, eventWeight)
 
     
     #FILL TREE ########################################################################################################
@@ -487,7 +513,7 @@ for jentry in range(nentries):
     _sipBS[0]        = sipBS
     _mesonGammaDeltaPhi[0] = mesonGammaDeltaPhi
     _cosTheta[0]     = cosTheta
-
+    _cosAlphaXY[0]   = cosAlphaXY
 
     tree_output.Fill()
 
@@ -552,10 +578,10 @@ histo_map["h_nElectrons"].GetXaxis().SetTitle("nElectrons over selection")
 histo_map["h_nElectrons"].SetTitle("# of electrons") 
 
 histo_map["h_lxy"].GetXaxis().SetTitle("L_{xy} [mm]")
-histo_map["h_nElectrons"].SetTitle("Transverse decay length")
+histo_map["h_lxy"].SetTitle("Transverse decay length")
 
 histo_map["h_slxy"].GetXaxis().SetTitle("L_{xy}/#sigma(L_{xy})")
-histo_map["h_nElectrons"].SetTitle("Transverse decay length significance")
+histo_map["h_slxy"].SetTitle("Transverse decay length significance")
 
 histo_map["h_sipPV"].GetXaxis().SetTitle("IP/#sigma(IP) (PV)")
 histo_map["h_nElectrons"].SetTitle("Impact parameter significance (PV)") 
@@ -568,6 +594,16 @@ histo_map["h_mesonGammaDeltaPhi"].SetTitle("#Delta_#phi between meson and photon
 
 histo_map["h_cosTheta"].GetXaxis().SetTitle("")
 histo_map["h_cosTheta"].SetTitle("Cosine of the angle between meson and a trk")
+
+if isDAnalysis:
+    histo_map["h_cosAlphaXY"].GetXaxis().SetTitle("cos(#alpha_{XY})")
+    histo_map["h_cosAlphaXY"].SetTitle("Transverse pointing angle cosine (BS)")
+
+    histo_map["h_cosAlphaXY_pos"].GetXaxis().SetTitle("cos(#alpha_{XY})")
+    histo_map["h_cosAlphaXY_pos"].SetTitle("Transverse pointing angle cosine (BS)")
+
+    histo_map["h_cosAlphaXY_neg"].GetXaxis().SetTitle("cos(#alpha_{XY})")
+    histo_map["h_cosAlphaXY_neg"].SetTitle("Transverse pointing angle cosine (BS)")
 
 histo_map["h_efficiency"].GetXaxis().SetTitle("")
 histo_map["h_efficiency"].GetYaxis().SetTitle("#epsilon (%)")

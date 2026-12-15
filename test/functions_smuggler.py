@@ -39,7 +39,8 @@ ph_pixVeto_scale_histo_2018 = ph_pixVeto_scale_file_2018.Get("MVAID/SF_HasPix_MV
 class Simplified_Workflow_Handler:
 
     def __init__(self,signalname,dataname,isBDT,isD0=False,isH=True):
-
+        self.isH = isH
+        self.isD0 = isD0
                 
         ###################################################################################
         #                                                                                 #
@@ -73,24 +74,25 @@ class Simplified_Workflow_Handler:
 
     #Get BDT output function ###########################################################################################################
 
-    def get_BDT_output(self,cosTheta,mesonPt,bosonMass,mesonEta,photonEt,lxy=None):#mesonIsoCh,cosTheta,mesonIsoNeu,bosonMass,photonEt,mesonGammaDeltaPhi
+    def get_BDT_output(self, cosTheta=None, mesonPt=None, bosonMass=None, mesonEta=None, photonEt=None, lxy=None, mesonIsoCh=None, mesonGammaDeltaPhi=None):        
         
-        if lxy is None: #and cosTheta is not None:
-            #mesonIsoCh_array[0]           = mesonIsoCh
-            cosTheta_array[0]             = cosTheta
-            mesonPt_array[0]              = mesonPt/bosonMass
-            mesonEta_array[0]             = mesonEta
-            photonEt_array[0]             = photonEt/bosonMass 
-            #mesonIsoNeu_array[0]          = mesonIsoNeu
-            #mesonGammaDeltaPhi_array[0]   = mesonGammaDeltaPhi
-        if lxy is not None: #and cosTheta is None:
-            mesonPt_array[0]              = mesonPt/bosonMass
-            mesonEta_array[0]             = mesonEta
-            photonEt_array[0]             = photonEt/bosonMass
-            lxy_array[0]                  = lxy
+        if self.isH:
+            mesonPt_array[0]  = mesonPt/bosonMass
+            mesonEta_array[0] = mesonEta
+            photonEt_array[0] = photonEt/bosonMass
+            if self.isD0:
+                lxy_array[0] = lxy
+            else:
+                cosTheta_array[0] = cosTheta
+
+        else:
+            mesonIsoCh_array[0]         = mesonIsoCh
+            mesonPt_array[0]            = mesonPt
+            mesonEta_array[0]           = mesonEta
+            mesonGammaDeltaPhi_array[0] = mesonGammaDeltaPhi
 
         return reader.EvaluateMVA("BDT")
-
+        
     #Photon scaling function ###########################################################################################################
     def get_photon_scale(self,ph_pt, ph_eta):
 

@@ -317,7 +317,8 @@ for histo_name in list_histos:
     pad2.SetBorderMode(0)
     pad1.Draw()
     pad2.Draw()
-    if histo_name == "h_nMuons" or histo_name == "h_nElectrons": pad1.SetLogy()        
+    if histo_name in ["h_nMuons", "h_nElectrons", "h_cosAlphaXY", "h_cosAlphaXY_pos", "h_cosAlphaXY_neg"]:
+        pad1.SetLogy()     
     pad1.cd()
 
     hstack[histo_name].SetTitle("")
@@ -336,7 +337,7 @@ for histo_name in list_histos:
     hstack[histo_name].GetXaxis().SetLabelOffset(999)
     hstack[histo_name].GetYaxis().SetMaxDigits(3)
 
-    if histo_name == "h_nMuons" or histo_name == "h_nElectrons":
+    if histo_name in ["h_nMuons", "h_nElectrons", "h_cosAlphaXY", "h_cosAlphaXY_pos", "h_cosAlphaXY_neg"]:        
         hstack[histo_name].SetMaximum(10 * hdata[histo_name].GetMaximum())
         hstack[histo_name].SetMinimum(1.)  #cannot use values < 1 otherwise log is negative
     #elif histo_name == "h_bosonMass" and isTightSelection: hstack[histo_name].SetMaximum(2.* hdata[histo_name].GetMaximum()) 
@@ -352,7 +353,7 @@ for histo_name in list_histos:
 
     if histo_name == "h_bosonMass":
         hstack[histo_name].GetXaxis().SetTitle("m_{ditrk#gamma} [GeV]")
-        if isHAnalysis: hstack[histo_name].GetXaxis().SetRangeUser(110., 141.)
+        if isHAnalysis: hstack[histo_name].GetXaxis().SetRangeUser(110., 140.)
         if isZAnalysis: hstack[histo_name].GetXaxis().SetRangeUser(60., 200.)
         
     if histo_name == "h_mesonMass" :
@@ -451,6 +452,10 @@ for histo_name in list_histos:
 
     if histo_name == "h_cosTheta" :
         hstack[histo_name].GetXaxis().SetTitle("Cosine of the angle between meson and a trk")
+
+    if histo_name in ["h_cosAlphaXY", "h_cosAlphaXY_pos", "h_cosAlphaXY_neg"]:
+        hstack[histo_name].GetXaxis().SetTitle("cos(#alpha_{XY}) (BS)")
+        hstack[histo_name].GetXaxis().SetNdivisions(505)
     
         
     
@@ -561,7 +566,12 @@ for histo_name in list_histos:
     totalMC.SetTitle("")
     totalMC.SetFillStyle(3002)
 
-    totalData.GetXaxis().SetRangeUser(hstack[histo_name].GetXaxis().GetXmin(),hstack[histo_name].GetXaxis().GetXmax())
+    #totalData.GetXaxis().SetRangeUser(hstack[histo_name].GetXaxis().GetXmin(),hstack[histo_name].GetXaxis().GetXmax())
+    axis = hstack[histo_name].GetXaxis()
+    totalData.GetXaxis().SetRangeUser(
+        axis.GetBinLowEdge(axis.GetFirst()),
+        axis.GetBinUpEdge(axis.GetLast())
+    )
     line_on_one = ROOT.TLine(totalData.GetXaxis().GetXmin(),1.,totalData.GetXaxis().GetXmax(),1.)
     line_on_one.SetLineColor(4)
     line_on_one.SetLineStyle(2)
@@ -591,15 +601,15 @@ for histo_name in list_histos:
                 #output_dir = "/eos/user/e/eferrand/Work/CMSSW_15_0_6/src/HZMesonGammaAnalysis/HZMesonGamma/test/plots/H/Phi/Bkg_estimation_preselection/"
                 output_dir = "/eos/user/e/eferrand/www/eferrand/HZMesonGamma/HPhi/"
             if isZAnalysis: 
-                output_dir = "/eos/user/e/eferrand/Work/CMSSW_15_0_6/src/HZMesonGammaAnalysis/HZMesonGamma/test/plots/Z/Phi/Bkg_estimation_preselection/"   
-                output_dir = "/eos/user/e/eferrand/www/eferrand/HZMesonGamma/ZPhi/Preselection/" 
+                #output_dir = "/eos/user/e/eferrand/Work/CMSSW_15_0_6/src/HZMesonGammaAnalysis/HZMesonGamma/test/plots/Z/Phi/Bkg_estimation_preselection/"   
+                output_dir = "/eos/user/e/eferrand/www/eferrand/HZMesonGamma/ZPhi/" 
         if isRhoAnalysis:
             if isHAnalysis: 
                 #output_dir = "/eos/user/e/eferrand/Work/CMSSW_15_0_6/src/HZMesonGammaAnalysis/HZMesonGamma/test/plots/H/Rho/Bkg_estimation_preselection/"
                 output_dir = "/eos/user/e/eferrand/www/eferrand/HZMesonGamma/HRho/"
             if isZAnalysis: 
                 #output_dir = "/eos/user/e/eferrand/Work/CMSSW_15_0_6/src/HZMesonGammaAnalysis/HZMesonGamma/test/plots/Z/Rho/Bkg_estimation_preselection/"
-                output_dir = "/eos/user/e/eferrand/www/eferrand/HZMesonGamma/ZRho/Preselection/"
+                output_dir = "/eos/user/e/eferrand/www/eferrand/HZMesonGamma/ZRho/"
         if isKAnalysis:
             #output_dir = "/eos/user/e/eferrand/Work/CMSSW_15_0_6/src/HZMesonGammaAnalysis/HZMesonGamma/test/plots/H/Kst/Bkg_estimation_preselection/"
             output_dir = "/eos/user/e/eferrand/www/eferrand/HZMesonGamma/HKst/"
@@ -614,14 +624,14 @@ for histo_name in list_histos:
                 output_dir = "/eos/user/e/eferrand/www/eferrand/HZMesonGamma/HPhi/"
             if isZAnalysis: 
                 #output_dir = "/eos/user/e/eferrand/Work/CMSSW_15_0_6/src/HZMesonGammaAnalysis/HZMesonGamma/test/plots/Z/Phi/Bkg_estimation_BDT/"    
-                output_dir = "/eos/user/e/eferrand/www/eferrand/HZMesonGamma/ZPhi/BDT/"
+                output_dir = "/eos/user/e/eferrand/www/eferrand/HZMesonGamma/ZPhi/"
         if isRhoAnalysis:
             if isHAnalysis: 
                 #output_dir = "/eos/user/e/eferrand/Work/CMSSW_15_0_6/src/HZMesonGammaAnalysis/HZMesonGamma/test/plots/H/Rho/Bkg_estimation_BDT/"
                 output_dir = "/eos/user/e/eferrand/www/eferrand/HZMesonGamma/HRho/"
             if isZAnalysis: 
                 #output_dir = "/eos/user/e/eferrand/Work/CMSSW_15_0_6/src/HZMesonGammaAnalysis/HZMesonGamma/test/plots/Z/Rho/Bkg_estimation_BDT/"
-                output_dir = "/eos/user/e/eferrand/www/eferrand/HZMesonGamma/ZRho/BDT/"
+                output_dir = "/eos/user/e/eferrand/www/eferrand/HZMesonGamma/ZRho/"
         if isKAnalysis:
             #output_dir = "/eos/user/e/eferrand/Work/CMSSW_15_0_6/src/HZMesonGammaAnalysis/HZMesonGamma/test/plots/H/Kst/Bkg_estimation_BDT/"
             output_dir = "/eos/user/e/eferrand/www/eferrand/HZMesonGamma/HKst/"

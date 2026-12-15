@@ -19,7 +19,7 @@ if args.meson_option == "HRho" :
     fInputData  = ROOT.TFile("../histos/H/SR_HRho2024_ORTrigger_preselection_Data.root")       #SR_HRho2022Tau_preselection_Data        SR_HRho2024_ORTrigger_preselection_Data
 
 elif args.meson_option == "HPhi" :
-    fInputSignal = ROOT.TFile("../histos/H/SR_HPhiPU_ORTrigger_preselection_Signal.root") # SR_HPhi_OldTrigger_preselection_Signal.root #SR_HPhi_ORTrigger_preselection_Signal.root
+    fInputSignal = ROOT.TFile("../histos/H/SR_HPhi_ORTrigger_preselection_Signal.root") # SR_HPhi_OldTrigger_preselection_Signal.root #SR_HPhi_ORTrigger_preselection_Signal.root
     fInputData  = ROOT.TFile("../histos/H/SR_HPhi2024_ORTrigger_preselection_Data.root") #SR_HPhi2022Tau_preselection_Data.root      # SR_HPhi2024_ORTrigger_preselection_Data.root
 
 elif args.meson_option == "HKst" :
@@ -27,7 +27,7 @@ elif args.meson_option == "HKst" :
     fInputData  = ROOT.TFile("../histos/H/SR_HKst2024_ORTrigger_preselection_Data.root") #SR_HKst2022Tau_preselection_Data
 
 elif args.meson_option == "HDst" :
-    fInputSignal = ROOT.TFile("../histos/H/SR_HDstPU_ORTrigger_preselection_Signal.root")  #SR_HDst_OldTrigger_preselection_Signal
+    fInputSignal = ROOT.TFile("../histos/H/SR_HDst_ORTrigger_preselection_Signal.root")  #SR_HDst_OldTrigger_preselection_Signal
     fInputData  = ROOT.TFile("../histos/H/SR_HDst2024_ORTrigger_preselection_Data.root")         #SR_HDst2022Tau_preselection_Data
     
 
@@ -42,6 +42,16 @@ elif args.meson_option == "ZRho" :
 sig_tree    = fInputSignal.Get("tree_output")
 data_tree   = fInputData.Get("tree_output")
 h_mesonMass = fInputData.Get("h_mesonMass")
+
+import os
+
+print("--------- NORMALIZATION DEBUG ---------")
+print("Signal file:", os.path.realpath(fInputSignal.GetName()))
+print("BR injected:", BR_inj)
+print("Signal entries:", sig_tree.GetEntries())
+print("Signal histo integral:", fInputSignal.Get("h_bosonMass").Integral())
+print("Maximum event weight:", sig_tree.GetMaximum("_eventWeight"))
+print("---------------------------------------")
 
 
 Nbkg_passed = 0
@@ -88,6 +98,9 @@ for sigEntry in range(nEntriesSig):
     Nsig_passed += sig_tree._eventWeight * BR_inj
     #Nsig_passed += 1. * BR_inj
 
+
+print("Sum of event weights in mass window:", Nsig_passed / BR_inj)
+print("Signal yield with injected BR:", Nsig_passed)
 
 print("nEntriesSig  = ",nEntriesSig)
 print("Nsig_passed  = ",Nsig_passed)
