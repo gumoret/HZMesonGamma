@@ -5,7 +5,7 @@ import numpy as np
 import sys
 from array import array
 import os
-from functions_smuggler import Simplified_Workflow_Handler
+#from functions_smuggler import Simplified_Workflow_Handler
 
 #Following bools are given as input
 debug         = False
@@ -43,8 +43,24 @@ args = p.parse_args()
 
 fInput = ROOT.TFile(args.rootfile_name)
 output_filename = args.outputfile_name
-mytree = fInput.Get("tree_output")
-h_Events = fInput.Get("nEvents")
+
+if not fInput or fInput.IsZombie():
+    raise RuntimeError("Cannot open input ROOT file")
+
+# Identify input format
+isHrareInput = bool(fInput.Get("events"))
+
+if isHrareInput:
+    mytree = fInput.Get("events")
+    h_Events = None
+    print("Input format: Hrare")
+else:
+    mytree = fInput.Get("tree_output")
+    h_Events = fInput.Get("nEvents")
+    print("Input format: HZMesonGamma")
+
+if not mytree:
+    raise RuntimeError("Input TTree not found")
 
 if args.runningOnData_option == "signal": runningOnData = False
 elif args.runningOnData_option == "data": runningOnData = True
@@ -102,22 +118,40 @@ print("Category = ", args.isBDT_option)
 print("-----------------------------------------------")
 
 ################################################################################################################
-myWF = Simplified_Workflow_Handler("Signal","Data",isBDT,isD0=isDAnalysis,isH=isHAnalysis)
+#myWF = Simplified_Workflow_Handler("Signal","Data",isBDT,isD0=isDAnalysis,isH=isHAnalysis)
+if not isHrareInput or isBDT:
+    from functions_smuggler import Simplified_Workflow_Handler
+
+    myWF = Simplified_Workflow_Handler(
+        "Signal", "Data", isBDT,
+        isD0=isDAnalysis,
+        isH=isHAnalysis
+    )
 
 
 
-#Normalization for MC dataset ################################################################################
+# Normalization for legacy RDF input
+if not isHrareInput:
 
-#Combine luminosity
-luminosity = 108.95 #total lumi delivered during 2024 in inverse femtobarns
-if isPhiAnalysis:
-    if isZAnalysis: normalization_weight = (1./h_Events.GetBinContent(1)) * (2027000./0.033662) * 0.49        
-    if isHAnalysis: normalization_weight = (1./h_Events.GetBinContent(1)) * (54700) * 0.49
-if isRhoAnalysis:
-    if isZAnalysis: normalization_weight = (1./h_Events.GetBinContent(1)) * (2027000./0.033662)
-    if isHAnalysis: normalization_weight = (1./h_Events.GetBinContent(1)) * (54700)
-if isKAnalysis: normalization_weight = (1./h_Events.GetBinContent(1)) * (54700) * 0.667 *2
-if isDAnalysis: normalization_weight = (1./h_Events.GetBinContent(1)) * (54700) * 0.04  *2
+    luminosity = 108.95
+
+    if isPhiAnalysis:
+        if isZAnalysis:
+            normalization_weight = (1./h_Events.GetBinContent(1)) * (2027000./0.033662) * 0.49
+        if isHAnalysis:
+            normalization_weight = (1./h_Events.GetBinContent(1)) * 54700 * 0.49
+
+    if isRhoAnalysis:
+        if isZAnalysis:
+            normalization_weight = (1./h_Events.GetBinContent(1)) * (2027000./0.033662)
+        if isHAnalysis:
+            normalization_weight = (1./h_Events.GetBinContent(1)) * 54700
+
+    if isKAnalysis:
+        normalization_weight = (1./h_Events.GetBinContent(1)) * 54700 * 0.667 * 2
+
+    if isDAnalysis:
+        normalization_weight = (1./h_Events.GetBinContent(1)) * 54700 * 0.04 * 2
  
 
 #HISTOS ###########################################################################################################
@@ -271,40 +305,114 @@ for jentry in range(nentries):
 
     if debug: print("Processing EVENT n.",jentry+1, " ...")
 
-    #Retrieve variables from the tree
-    bosonMass    = mytree.H_mass     
-    mesonMass    = mytree.bestMeson_mass 
-    firstTrkPt   = mytree.firstTrk_pt         
-    secondTrkPt  = mytree.secondTrk_pt 
-    firstTrkEta  = mytree.firstTrk_eta
-    secondTrkEta = mytree.secondTrk_eta
-    firstTrkPhi  = mytree.firstTrk_phi
-    secondTrkPhi = mytree.secondTrk_phi
-    firstTrkMass = mytree.firstTrk_mass
-    secondTrkMass = mytree.secondTrk_mass
-    mesonPt      = mytree.bestMeson_pt      
-    mesonEta     = mytree.bestMeson_eta
-    photonEt     = mytree.bestPhoton_pt
-    photonEta    = mytree.bestPhoton_eta
-    mesonIsoCh   = mytree.isoMeson
-    mesonIsoNeu  = mytree.isoMesonNeu
-    nElectrons   = mytree.nElectrons20
-    nMuons       = mytree.nMuons20
-    #isMeson      = mytree.isMeson 
-    #phi angle folding
-    trksDeltaPhi = abs(firstTrkPhi -secondTrkPhi)
-    if trksDeltaPhi > math.pi: trksDeltaPhi = 6.28 - trksDeltaPhi  
-    trksDeltaR   = math.sqrt((firstTrkEta - secondTrkEta)**2 + trksDeltaPhi*trksDeltaPhi)
-    lxy          = mytree.d0_lxy
-    slxy         = mytree.d0_slxy
-    sipPV        = mytree.d0_sipPV
-    sipBS        = mytree.d0_sipBS
-    #deltaMesonMass = mytree.delta_meson_mass
-    mesonGammaDeltaPhi = (mytree.bestMeson_phi - mytree.bestPhoton_phi)
-    cosAlphaXY   = mytree.d0_cosAlphaXY if isDAnalysis else 0.    
+        # Retrieve variables from the tree
+    if isHrareInput:
+
+        if not (isHAnalysis and isPhiAnalysis):
+            raise NotImplementedError("Hrare input currently validated only for HPhi")
+
+        mesonIdx  = int(mytree.index_pair[0])
+        photonIdx = int(mytree.index_pair[1])
+
+        # Boson
+        bosonMass = mytree.HCandMass
+
+        # Meson
+        mesonMass   = mytree.goodMeson_mass[mesonIdx]
+        mesonPt     = mytree.meson_pt
+        mesonEta    = mytree.goodMeson_eta[mesonIdx]
+        mesonIsoCh  = mytree.meson_iso
+        mesonIsoNeu = mytree.meson_isoNeuHad
+
+        # Photon
+        photonEt  = mytree.photon_pt
+        photonEta = mytree.goodPhotons_eta[photonIdx]
+
+        # Meson tracks
+        trk1 = (
+            mytree.goodMeson_trk1_pt[mesonIdx],
+            mytree.goodMeson_trk1_eta[mesonIdx],
+            mytree.goodMeson_trk1_phi[mesonIdx],
+            0.4937
+        )
+
+        trk2 = (
+            mytree.goodMeson_trk2_pt[mesonIdx],
+            mytree.goodMeson_trk2_eta[mesonIdx],
+            mytree.goodMeson_trk2_phi[mesonIdx],
+            0.4937
+        )
+
+        # Order tracks by descending pT
+        if trk1[0] <= trk2[0]:
+            trk1, trk2 = trk2, trk1
+
+        firstTrkPt, firstTrkEta, firstTrkPhi, firstTrkMass = trk1
+        secondTrkPt, secondTrkEta, secondTrkPhi, secondTrkMass = trk2
+
+        mesonGammaDeltaPhi = (
+            mytree.goodMeson_phi[mesonIdx]
+            - mytree.goodPhotons_phi[photonIdx]
+        )
+
+        # Lepton veto already applied in Hrare
+        nElectrons = 0
+        nMuons     = 0
+
+        # D0-specific variables not used for Phi
+        lxy        = 0.
+        slxy       = 0.
+        sipPV      = 0.
+        sipBS      = 0.
+        cosAlphaXY = 0.
+
+    else:
+
+        # Legacy RDF input
+        bosonMass    = mytree.H_mass
+        mesonMass    = mytree.bestMeson_mass
+        firstTrkPt   = mytree.firstTrk_pt
+        secondTrkPt  = mytree.secondTrk_pt
+        firstTrkEta  = mytree.firstTrk_eta
+        secondTrkEta = mytree.secondTrk_eta
+        firstTrkPhi  = mytree.firstTrk_phi
+        secondTrkPhi = mytree.secondTrk_phi
+        firstTrkMass = mytree.firstTrk_mass
+        secondTrkMass = mytree.secondTrk_mass
+
+        mesonPt      = mytree.bestMeson_pt
+        mesonEta     = mytree.bestMeson_eta
+        photonEt     = mytree.bestPhoton_pt
+        photonEta    = mytree.bestPhoton_eta
+        mesonIsoCh   = mytree.isoMeson
+        mesonIsoNeu  = mytree.isoMesonNeu
+
+        nElectrons   = mytree.nElectrons20
+        nMuons       = mytree.nMuons20
+
+        lxy          = mytree.d0_lxy
+        slxy         = mytree.d0_slxy
+        sipPV        = mytree.d0_sipPV
+        sipBS        = mytree.d0_sipBS
+
+        mesonGammaDeltaPhi = (
+            mytree.bestMeson_phi - mytree.bestPhoton_phi
+        )
+
+        cosAlphaXY = mytree.d0_cosAlphaXY if isDAnalysis else 0.
+
+    # Track angular separation (common to both inputs)
+    trksDeltaPhi = abs(firstTrkPhi - secondTrkPhi)
+
+    if trksDeltaPhi > math.pi:
+        trksDeltaPhi = 6.28 - trksDeltaPhi
+
+    trksDeltaR = math.sqrt(
+        (firstTrkEta - secondTrkEta)**2 + trksDeltaPhi**2
+    )
     
     #Define Control and Signal regions: ------------------------------------------
-    if not isSignalPlusControlRegion:
+    if not isSignalPlusControlRegion and not isHrareInput:
         if isPhiAnalysis: 
             #if CRFlag == "SR" and not (mesonMass > 1.008 and mesonMass < 1.032): continue
             #if CRFlag == "CR" and (mesonMass > 1.008 and mesonMass < 1.032): continue
@@ -340,22 +448,34 @@ for jentry in range(nentries):
             if CRFlag == "CR" and (b >= cut_low_bin and b <= cut_high_bin): continue
 
         nEventsAfterRegionDefiner+=1
+        
+    elif isHrareInput:
+        nEventsAfterRegionDefiner += 1
 
     
-    #NORMALIZATION for MC-------------------------------------------------------------------
-
+    # NORMALIZATION for MC
     if not runningOnData:
-        PUWeight    = mytree.PUWeight
-        weight_sign = mytree.MC_Weight/abs(mytree.MC_Weight) #just take the sign of the MC gen weight
-        photonSF, photonSF_err = myWF.get_photon_scale(photonEt,photonEta)
-        eventWeight = luminosity * normalization_weight * weight_sign * PUWeight * photonSF  
-    
-    else: eventWeight = 1.
 
+        if isHrareInput:
+            eventWeight = mytree.w_allSF * mytree.lumiIntegrated
 
-    #Lepton veto
-    if nElectrons > 0: continue
-    if nMuons     > 0: continue
+        else:
+            PUWeight = mytree.PUWeight
+            weight_sign = mytree.MC_Weight / abs(mytree.MC_Weight)
+            photonSF, photonSF_err = myWF.get_photon_scale(photonEt, photonEta)
+
+            eventWeight = (
+                luminosity * normalization_weight
+                * weight_sign * PUWeight * photonSF
+            )
+
+    else:
+        eventWeight = 1.
+
+    # Lepton veto (already applied in Hrare)
+    if not isHrareInput:
+        if nElectrons > 0: continue
+        if nMuons > 0: continue
 
     nEventsOverLeptonVeto += 1
 
@@ -584,10 +704,10 @@ histo_map["h_slxy"].GetXaxis().SetTitle("L_{xy}/#sigma(L_{xy})")
 histo_map["h_slxy"].SetTitle("Transverse decay length significance")
 
 histo_map["h_sipPV"].GetXaxis().SetTitle("IP/#sigma(IP) (PV)")
-histo_map["h_nElectrons"].SetTitle("Impact parameter significance (PV)") 
+histo_map["h_sipPV"].SetTitle("Impact parameter significance (PV)") 
 
 histo_map["h_sipBS"].GetXaxis().SetTitle("IP/#sigma(IP) (BS)")
-histo_map["h_nElectrons"].SetTitle("Impact parameter significance (BS)")
+histo_map["h_sipBS"].SetTitle("Impact parameter significance (BS)")
 
 histo_map["h_mesonGammaDeltaPhi"].GetXaxis().SetTitle("")
 histo_map["h_mesonGammaDeltaPhi"].SetTitle("#Delta_#phi between meson and photon")
@@ -613,71 +733,77 @@ histo_map["h_efficiency"].GetYaxis().SetTitle("#epsilon (%)")
 
 
 #Variables for cut overflow
-bin1content  = h_Events.GetBinContent(1)
-bin2content  = h_Events.GetBinContent(2)
-bin3content  = h_Events.GetBinContent(3)
-bin4content  = h_Events.GetBinContent(4)
-bin5content  = h_Events.GetBinContent(5)
-if isBDT: bin6content = nTightSelection
+if not isHrareInput:
+    h_Events = histo_map["h_efficiency"]
+    bin1content  = h_Events.GetBinContent(1)
+    bin2content  = h_Events.GetBinContent(2)
+    bin3content  = h_Events.GetBinContent(3)
+    bin4content  = h_Events.GetBinContent(4)
+    bin5content  = h_Events.GetBinContent(5)
+    if isBDT: bin6content = nTightSelection
 
-#variables for final print
-nEventsProcessed = bin1content
-nEventsTriggered = bin2content
-nEventsPhoton = bin3content
-nEventsMesonMassSR = nEventsRightSB + nEventsLeftSB
+    #variables for final print
+    nEventsProcessed = bin1content
+    nEventsTriggered = bin2content
+    nEventsPhoton = bin3content
+    nEventsMesonMassSR = nEventsRightSB + nEventsLeftSB
 
-nSignal      = bin1content
-scale_factor = 100/nSignal
+    nSignal      = bin1content
+    scale_factor = 100/nSignal
 
-histo_map["h_efficiency"].Fill(0.5,bin1content*scale_factor)
-histo_map["h_efficiency"].Fill(1.5,bin2content*scale_factor)
-histo_map["h_efficiency"].Fill(2.5,bin3content*scale_factor)
-histo_map["h_efficiency"].Fill(3.5,bin4content*scale_factor)
-histo_map["h_efficiency"].Fill(4.5,bin5content*scale_factor)
-if isBDT: histo_map["h_efficiency"].Fill(5.5,bin6content*scale_factor)    
+    histo_map["h_efficiency"].Fill(0.5,bin1content*scale_factor)
+    histo_map["h_efficiency"].Fill(1.5,bin2content*scale_factor)
+    histo_map["h_efficiency"].Fill(2.5,bin3content*scale_factor)
+    histo_map["h_efficiency"].Fill(3.5,bin4content*scale_factor)
+    histo_map["h_efficiency"].Fill(4.5,bin5content*scale_factor)
+    if isBDT: histo_map["h_efficiency"].Fill(5.5,bin6content*scale_factor)    
 
 
-histo_map["h_efficiency"].GetXaxis().SetBinLabel(1,"Events processed")
-histo_map["h_efficiency"].GetXaxis().SetBinLabel(2,"Events triggered")
-histo_map["h_efficiency"].GetXaxis().SetBinLabel(3,"Photon requested")
-histo_map["h_efficiency"].GetXaxis().SetBinLabel(4,"Best couple found")
-histo_map["h_efficiency"].GetXaxis().SetBinLabel(5,"trk-cand pT selection")
-if isBDT:  histo_map["h_efficiency"].GetXaxis().SetBinLabel(6,"Tight selection")
+    histo_map["h_efficiency"].GetXaxis().SetBinLabel(1,"Events processed")
+    histo_map["h_efficiency"].GetXaxis().SetBinLabel(2,"Events triggered")
+    histo_map["h_efficiency"].GetXaxis().SetBinLabel(3,"Photon requested")
+    histo_map["h_efficiency"].GetXaxis().SetBinLabel(4,"Best couple found")
+    histo_map["h_efficiency"].GetXaxis().SetBinLabel(5,"trk-cand pT selection")
+    if isBDT:  histo_map["h_efficiency"].GetXaxis().SetBinLabel(6,"Tight selection")
 
-c11 = ROOT.TCanvas()
-c11.cd()
-histo_map["h_efficiency"].SetFillColor(1) 
-histo_map["h_efficiency"].SetFillStyle(3003)
-ROOT.gStyle.SetPaintTextFormat("4.2f %")
-ROOT.gStyle.SetOptStat(0)
-histo_map["h_efficiency"].SetMarkerSize(1.4)
-if isBDT: histo_map["h_efficiency"].GetXaxis().SetRangeUser(0.,5.1)
-else: histo_map["h_efficiency"].GetXaxis().SetRangeUser(0.,4.1)
-#histo_map["h_efficiency"].GetYaxis().SetRangeUser(0.,30.)
-#histo_map["h_efficiency"].SetMaximum(max(histo_map["h_efficiency"].GetHistogram().GetMaximum(),30.))
-histo_map["h_efficiency"].Draw("HIST TEXT0")
+    c11 = ROOT.TCanvas()
+    c11.cd()
+    histo_map["h_efficiency"].SetFillColor(1) 
+    histo_map["h_efficiency"].SetFillStyle(3003)
+    ROOT.gStyle.SetPaintTextFormat("4.2f %")
+    ROOT.gStyle.SetOptStat(0)
+    histo_map["h_efficiency"].SetMarkerSize(1.4)
+    if isBDT: histo_map["h_efficiency"].GetXaxis().SetRangeUser(0.,5.1)
+    else: histo_map["h_efficiency"].GetXaxis().SetRangeUser(0.,4.1)
+    #histo_map["h_efficiency"].GetYaxis().SetRangeUser(0.,30.)
+    #histo_map["h_efficiency"].SetMaximum(max(histo_map["h_efficiency"].GetHistogram().GetMaximum(),30.))
+    histo_map["h_efficiency"].Draw("HIST TEXT0")
 
-if not runningOnData:
-    h_effinciencyName = os.path.basename(output_filename).replace(".root","") 
-    if isHAnalysis:
-        c11.SaveAs("/eos/user/e/eferrand/Work/CMSSW_15_0_6/src/HZMesonGammaAnalysis/HZMesonGamma/test/histos/H/"+h_effinciencyName+"_hefficiency.pdf")       
-        c11.SaveAs("/eos/user/e/eferrand/Work/CMSSW_15_0_6/src/HZMesonGammaAnalysis/HZMesonGamma/test/histos/H/"+h_effinciencyName+"_hefficiency.png")
-    if isZAnalysis:
-        c11.SaveAs("/eos/user/e/eferrand/Work/CMSSW_15_0_6/src/HZMesonGammaAnalysis/HZMesonGamma/test/histos/Z/"+h_effinciencyName+"_hefficiency.pdf")       
-        c11.SaveAs("/eos/user/e/eferrand/Work/CMSSW_15_0_6/src/HZMesonGammaAnalysis/HZMesonGamma/test/histos/Z/"+h_effinciencyName+"_hefficiency.png")
+    if not runningOnData:
+        h_effinciencyName = os.path.basename(output_filename).replace(".root","") 
+        if isHAnalysis:
+            c11.SaveAs("/eos/user/e/eferrand/Work/CMSSW_15_0_6/src/HZMesonGammaAnalysis/HZMesonGamma/test/histos/H/"+h_effinciencyName+"_hefficiency.pdf")       
+            c11.SaveAs("/eos/user/e/eferrand/Work/CMSSW_15_0_6/src/HZMesonGammaAnalysis/HZMesonGamma/test/histos/H/"+h_effinciencyName+"_hefficiency.png")
+        if isZAnalysis:
+            c11.SaveAs("/eos/user/e/eferrand/Work/CMSSW_15_0_6/src/HZMesonGammaAnalysis/HZMesonGamma/test/histos/Z/"+h_effinciencyName+"_hefficiency.pdf")       
+            c11.SaveAs("/eos/user/e/eferrand/Work/CMSSW_15_0_6/src/HZMesonGammaAnalysis/HZMesonGamma/test/histos/Z/"+h_effinciencyName+"_hefficiency.png")
 
 #FINAL PRINTS ###########################################################
 print("\n\nCUT OVERFLOW")
 print("---------------------------------------")
 print("CRflag                    = ",CRFlag)
-print("nEventsProcessed          = ",nEventsProcessed," (n. events in dataset)")
-print("nEventsTriggered          = ",nEventsTriggered," (n. events over HLT)")
-print("nEventsPhoton             = ",nEventsPhoton," (n. events with a best photon found)")
+if not isHrareInput:
+    print("nEventsProcessed          = ", nEventsProcessed)
+    print("nEventsTriggered          = ", nEventsTriggered)
+    print("nEventsPhoton             = ", nEventsPhoton)
+else:
+    print("Events from Hrare         = ", nentries)
 if not isSignalPlusControlRegion:
     print("nEventsAfterRegionDefiner = ",nEventsAfterRegionDefiner," (split in SR or CR of the meson inv mass)")
 print("nEventsOverLeptonVeto     = ",nEventsOverLeptonVeto," (n. events without any electron or muon)")
 print("nEventsInBosonMassRange   = ",nEventsInBosonMassRange," (n. events in 50 < bosonMass < 200 GeV)")
-print("nEventsMesonMassSR        = ",nEventsMesonMassSR," (Events in SR of MesonMass and in SBs of bosonMass)")
+if not isHrareInput:
+    print("nEventsMesonMassSR = ", nEventsMesonMassSR)
 print("\n----------- SUMMARY -----------------------")
 #if isBDT:
     #print("BDT output used = ",BDT_OUT)
@@ -693,7 +819,7 @@ if runningOnData and CRFlag == 'SR':
     print("n. events in the right sideband counted = ",nEventsRightSB) 
     print( "Total events in the sidebands = ", nEventsRightSB + nEventsLeftSB)
 
-if not runningOnData:
+if not runningOnData and not isHrareInput:
     #print("Signal weight sum   = ",float(weightSum))
     #if isPhiAnalysis: print "Signal integral     = ",histo_map["h_ZMass"].Integral()
     #else : print "Signal integral     = ",histo_map["h_ZMass"].Integral()#/(weightSum_eff)*(1928000/0.0336)*luminosity
@@ -701,6 +827,13 @@ if not runningOnData:
     print("Total signal events       = ",bin1content)
     print("Signal efficiency         = ",nEventsOverCuts/bin1content)
     #print "new eff             = ",weightSum/weightSum_eff
+
+if isHrareInput:
+    print("Hrare input events        = ", nentries)
+    print("Events after cuts         = ", nEventsOverCuts)
+    if nentries > 0:
+        print("Downstream efficiency     = ", nEventsOverCuts/nentries)
+    print("Boson mass integral       = ", histo_map["h_bosonMass"].Integral())
     
 print("-------------------------------------------\n\n")
 
